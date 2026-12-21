@@ -1,0 +1,35 @@
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm test
+      - run: npm run demo
+      - name: Check the package in an empty directory
+        run: |
+          tarball="$(npm pack --silent | tail -n 1)"
+          clean="$(mktemp -d)"
+          npm install --prefix "$clean" --ignore-scripts --omit=dev "$PWD/$tarball"
+          cd "$clean"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import { classifyFiles } from 'robot-repo-triage'
+          assert.equal(classifyFiles(['print/link.stl']).printable, 1)
+          JS
